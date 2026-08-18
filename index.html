@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Understand-Anything 插件深度调研报告</title>
+<style>
+  :root {
+    --bg: #070b13;
+    --bg-deep: #04060c;
+    --panel: rgba(14, 22, 37, .84);
+    --panel-solid: #0e1625;
+    --panel-2: #121e32;
+    --border: rgba(126, 160, 207, .22);
+    --border-strong: rgba(126, 160, 207, .38);
+    --text: #e8f0ff;
+    --muted: #8b9bb7;
+    --soft: #b9c7de;
+    --cyan: #4deeea;
+    --purple: #b89cff;
+    --green: #73f0b2;
+    --amber: #ffd166;
+    --red: #ff7f9e;
+    --blue: #76a8ff;
+    --pink: #ff5dcc;
+    --shadow: 0 24px 70px rgba(0, 0, 0, .26);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; background: var(--bg-deep); }
+  body {
+    background:
+      radial-gradient(circle at 8% 4%, rgba(77, 238, 234, .09), transparent 25rem),
+      radial-gradient(circle at 92% 13%, rgba(184, 156, 255, .11), transparent 29rem),
+      linear-gradient(180deg, #080d18 0%, var(--bg) 45%, #080d16 100%);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.78;
+    font-size: 15.5px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: .26;
+    background-image: linear-gradient(rgba(126, 160, 207, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(126, 160, 207, .055) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: linear-gradient(to bottom, #000, transparent 68%);
+  }
+  ::selection { background: var(--cyan); color: #071016; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+  .container { max-width: 1160px; margin: 0 auto; padding: 42px 30px 92px; position: relative; }
+  .container::before {
+    content: "UA / FIELD NOTES";
+    position: fixed;
+    top: 28px;
+    right: 28px;
+    z-index: 3;
+    color: rgba(139, 155, 183, .46);
+    font: 10px/1 "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    letter-spacing: .18em;
+    writing-mode: vertical-rl;
+  }
+
+  /* ===== Hero ===== */
+  .hero {
+    background: linear-gradient(125deg, rgba(15, 37, 57, .95), rgba(25, 17, 52, .92) 54%, rgba(32, 15, 43, .88));
+    border: 1px solid var(--border-strong);
+    border-radius: 28px;
+    padding: clamp(36px, 7vw, 76px) clamp(26px, 6vw, 68px) 52px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.08);
+    isolation: isolate;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background-image: radial-gradient(circle, rgba(77, 238, 234, .22) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse at 85% 30%, #000, transparent 66%);
+    opacity: .5;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 480px;
+    height: 480px;
+    top: -210px;
+    right: -100px;
+    border: 1px solid rgba(77, 238, 234, .28);
+    border-radius: 50%;
+    box-shadow: 0 0 0 34px rgba(77, 238, 234, .035), 0 0 0 68px rgba(184, 156, 255, .035), inset 0 0 80px rgba(77, 238, 234, .08);
+    transform: rotate(-18deg);
+  }
+  .hero .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--cyan);
+    border: 1px solid rgba(77, 238, 234, .4);
+    background: rgba(77, 238, 234, .08);
+    border-radius: 999px;
+    padding: 7px 13px;
+    margin-bottom: 24px;
+    font: 11px/1.2 "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+  .hero .tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
+  .hero h1 { max-width: 900px; font-size: clamp(30px, 5vw, 58px); letter-spacing: -.045em; line-height: 1.17; margin-bottom: 22px; text-wrap: balance; }
+  .hero h1 span { display: inline-block; background: linear-gradient(100deg, var(--cyan) 4%, #a8f5ff 35%, var(--purple) 78%, var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.sub { color: var(--muted); font-size: 16px; max-width: 760px; }
+  .hero .formula {
+    margin-top: 30px;
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    background: rgba(3, 8, 15, .64);
+    border: 1px solid rgba(126, 160, 207, .3);
+    border-radius: 14px;
+    padding: 16px 20px;
+    color: var(--soft);
+    font: 13px/1.7 "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    box-shadow: inset 0 0 28px rgba(77, 238, 234, .035);
+  }
+  .hero .formula::before { content: "ENGINE / START"; display: block; color: var(--muted); font-size: 9px; letter-spacing: .16em; margin-bottom: 8px; }
+  .hero .formula b { color: var(--cyan); font-weight: 700; }
+  .hero .formula i { color: var(--purple); font-style: normal; }
+  .hero .formula em { color: var(--green); font-style: normal; }
+
+  /* ===== Stats ===== */
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 54px; }
+  .stat {
+    min-height: 112px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: linear-gradient(180deg, rgba(19, 31, 52, .83), rgba(12, 20, 34, .83));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 14px;
+    position: relative;
+    overflow: hidden;
+    transition: transform .25s ease, border-color .25s ease, background .25s ease;
+  }
+  .stat::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--cyan), transparent); opacity: .55; }
+  .stat:hover { transform: translateY(-4px); border-color: rgba(77, 238, 234, .55); background: linear-gradient(180deg, rgba(21, 41, 64, .94), rgba(12, 20, 34, .9)); }
+  .stat .num { color: var(--cyan); font: 700 clamp(22px, 2.5vw, 30px)/1 "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; letter-spacing: -.06em; }
+  .stat:nth-child(2) .num, .stat:nth-child(5) .num { color: var(--purple); }
+  .stat:nth-child(3) .num, .stat:nth-child(6) .num { color: var(--green); }
+  .stat .lbl { color: var(--muted); font-size: 11px; line-height: 1.45; margin-top: 9px; }
+
+  /* ===== Sections ===== */
+  h2 {
+    color: var(--text);
+    font-size: clamp(23px, 3vw, 31px);
+    letter-spacing: -.035em;
+    line-height: 1.25;
+    margin: 74px 0 22px;
+    padding: 0 0 13px 20px;
+    border-left: 2px solid var(--cyan);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  h2::after { content: ""; position: absolute; left: -2px; bottom: -1px; width: 52px; height: 1px; background: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
+  h3 { color: var(--cyan); font-size: 19px; letter-spacing: -.02em; line-height: 1.4; margin: 38px 0 14px; }
+  h4 { color: var(--purple); font-size: 16px; line-height: 1.4; margin: 22px 0 9px; }
+  p { margin-bottom: 13px; }
+  ul, ol { margin: 0 0 16px 22px; }
+  li { margin-bottom: 7px; padding-left: 3px; }
+  li::marker { color: var(--cyan); }
+  b, strong { color: #fff; }
+  a { color: var(--cyan); text-decoration: underline; text-decoration-color: rgba(77, 238, 234, .35); text-underline-offset: 3px; transition: color .2s ease, text-decoration-color .2s ease; }
+  a:hover { color: #b8ffff; text-decoration-color: var(--cyan); }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    padding: 24px 28px;
+    margin-bottom: 18px;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255,255,255,.025);
+    backdrop-filter: blur(12px);
+    transition: border-color .25s ease, transform .25s ease, box-shadow .25s ease;
+  }
+  .card:hover { border-color: var(--border-strong); box-shadow: 0 16px 42px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255,255,255,.045); }
+  .card.hl { border-color: rgba(77, 238, 234, .44); background: linear-gradient(135deg, rgba(20, 47, 64, .8), rgba(19, 22, 50, .72)); box-shadow: 0 18px 54px rgba(25, 201, 218, .08), inset 0 1px 0 rgba(255,255,255,.05); }
+
+  blockquote {
+    border-left: 2px solid var(--purple);
+    background: linear-gradient(90deg, rgba(184, 156, 255, .12), rgba(184, 156, 255, .025));
+    padding: 13px 18px;
+    border-radius: 0 12px 12px 0;
+    color: #d9d1f4;
+    margin: 16px 0;
+    font-style: italic;
+  }
+
+  /* ===== Tables ===== */
+  table { width: 100%; min-width: 680px; border-collapse: separate; border-spacing: 0; margin: 18px 0 24px; font-size: 13.5px; border: 1px solid var(--border); border-radius: 15px; overflow: hidden; background: rgba(10, 17, 29, .45); }
+  th, td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 12px 14px; text-align: left; vertical-align: top; }
+  th:last-child, td:last-child { border-right: 0; }
+  tr:last-child td { border-bottom: 0; }
+  th { background: linear-gradient(90deg, rgba(18, 38, 59, .96), rgba(23, 25, 53, .96)); color: var(--cyan); font: 600 11px/1.35 "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; letter-spacing: .07em; white-space: nowrap; text-transform: uppercase; }
+  tr:nth-child(even) td { background: rgba(255,255,255,.022); }
+  tr:hover td { background: rgba(77, 238, 234, .055); }
+  td code, p code, li code {
+    background: rgba(77, 238, 234, .1);
+    color: var(--cyan);
+    border: 1px solid rgba(77, 238, 234, .14);
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-family: "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  pre {
+    background: linear-gradient(135deg, #080d16, #0b111d);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    margin: 14px 0 20px;
+    position: relative;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.018), 0 12px 32px rgba(0,0,0,.17);
+    font: 13px/1.78 "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  pre::before { content: "●  ●  ●"; display: block; color: #40506c; font-size: 10px; letter-spacing: 4px; line-height: 1; margin-bottom: 15px; }
+  pre code { color: #cbd7ea; background: none; padding: 0; }
+  pre .cm { color: #647795; }
+  pre .kw { color: var(--cyan); }
+
+  /* ===== Badges ===== */
+  .badge { display: inline-block; font-size: 11px; line-height: 1.4; padding: 3px 10px; border-radius: 999px; margin-right: 6px; border: 1px solid; letter-spacing: .04em; }
+  .badge.cyan { color: var(--cyan); border-color: rgba(77, 238, 234, .4); background: rgba(77, 238, 234, .06); }
+  .badge.purple { color: var(--purple); border-color: rgba(184, 156, 255, .4); background: rgba(184, 156, 255, .06); }
+  .badge.green { color: var(--green); border-color: rgba(115, 240, 178, .4); background: rgba(115, 240, 178, .06); }
+  .badge.amber { color: var(--amber); border-color: rgba(255, 209, 102, .4); background: rgba(255, 209, 102, .06); }
+
+  /* ===== Pipeline diagram ===== */
+  .pipeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 20px 0 26px; padding: 20px; border: 1px solid var(--border); border-radius: 17px; background: rgba(7, 13, 23, .56); }
+  .phase { background: linear-gradient(180deg, #162640, #101a2a); border: 1px solid var(--border-strong); border-radius: 11px; padding: 11px 13px; color: var(--soft); font-size: 12px; line-height: 1.45; text-align: center; min-width: 108px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .phase b { display: block; color: var(--cyan); font: 700 10px/1.3 "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; letter-spacing: .07em; margin-bottom: 3px; }
+  .arrow { color: var(--pink); font: 20px/1 "SF Mono", Menlo, Consolas, monospace; text-shadow: 0 0 10px rgba(255,93,204,.45); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-2 .card { margin-bottom: 0; }
+  .vs-good { color: var(--green); font-weight: 600; }
+  .vs-bad { color: var(--red); }
+
+  .callout { border: 1px solid rgba(255, 209, 102, .42); background: linear-gradient(90deg, rgba(255, 209, 102, .1), rgba(255, 209, 102, .025)); border-radius: 14px; padding: 15px 19px; margin: 18px 0; }
+  .callout b { color: var(--amber); }
+  .callout.info { border-color: rgba(118, 168, 255, .42); background: linear-gradient(90deg, rgba(118, 168, 255, .1), rgba(118, 168, 255, .025)); }
+  .callout.info b { color: var(--blue); }
+
+  .case-step { border-left: 1px solid rgba(126, 160, 207, .35); padding-left: 20px; margin-bottom: 18px; position: relative; }
+  .case-step::before { content: ""; position: absolute; left: -5px; top: 9px; width: 9px; height: 9px; border: 2px solid var(--cyan); border-radius: 50%; background: var(--bg); box-shadow: 0 0 12px rgba(77, 238, 234, .7); }
+  .src-list li { font-size: 13.5px; color: var(--muted); }
+  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .container::before { display: none; }
+  }
+  @media (max-width: 760px) {
+    body { font-size: 15px; }
+    .container { padding: 22px 16px 58px; }
+    .hero { border-radius: 20px; padding: 34px 22px 30px; }
+    .hero h1 { font-size: clamp(29px, 9vw, 44px); }
+    .hero .formula { overflow-wrap: anywhere; }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 38px; }
+    .stat { min-height: 98px; padding: 15px 12px; }
+    h2 { margin-top: 52px; font-size: 24px; padding-left: 14px; }
+    h3 { font-size: 18px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .card { padding: 19px 18px; border-radius: 14px; }
+    .pipeline { padding: 14px; }
+    .arrow { transform: rotate(90deg); margin: 0 3px; }
+    pre { padding: 15px; font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  }
+  @media print {
+    body { background: #fff; color: #111827; }
+    body::before, .container::before, .hero::before, .hero::after { display: none; }
+    .container { max-width: none; padding: 0; }
+    .hero, .card, .stat, pre, table { box-shadow: none; break-inside: avoid; }
+    .hero { color: #111827; background: #eef8fa; border-color: #9bbec2; }
+    .hero h1 span, h2, h3, h4, a, th, .stat .num, .hero .formula b, .hero .formula i, .hero .formula em { color: #075e67; -webkit-text-fill-color: #075e67; }
+    .card, .stat, pre, table { background: #fff; border-color: #b8c7d1; }
+    .muted, .stat .lbl { color: #4b5563; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- ============ HERO ============ -->
+<div class="hero">
+  <div class="tag">开源插件深度调研 · 2026-08-18</div>
+  <h1>Understand-Anything 插件深度调研报告<br><span>把任何代码库变成一张「可交互、可提问的知识图谱」</span></h1>
+  <div class="formula">
+    <b>Understand-Anything</b> = <i>Tree-sitter 确定性解析</i> + <i>LLM 语义理解</i> → <em>交互式知识图谱</em>
+  </div>
+</div>
+
+<!-- ============ STATS ============ -->
+<div class="stats">
+  <div class="stat"><div class="num">70k+</div><div class="lbl">GitHub Stars（2026 年中，仍在快速增长）</div></div>
+  <div class="stat"><div class="num">6k+</div><div class="lbl">Forks</div></div>
+  <div class="stat"><div class="num">MIT</div><div class="lbl">开源协议</div></div>
+  <div class="stat"><div class="num">17+</div><div class="lbl">支持的 AI 编程平台</div></div>
+  <div class="stat"><div class="num">6 种</div><div class="lbl">输出语言（含简/繁中文）</div></div>
+  <div class="stat"><div class="num">7 个</div><div class="lbl">专业化 Agent 流水线角色</div></div>
+</div>
+
+<!-- ============ 1. 是什么 ============ -->
+<h2>一、定义：Understand-Anything 是什么？</h2>
+<div class="card hl">
+  <p><b>Understand-Anything</b> 是一款开源的 AI 代码理解插件（作者 Yuxiang Lin / Lum1104，后归入 Egonex-AI 组织，MIT 协议），于 2026 年 3 月发布。它的核心能力是：</p>
+  <blockquote>「将任意代码库、知识库或文档，转化为可探索、可搜索、可对话的交互式知识图谱。」—— 项目官网 understand-anything.com</blockquote>
+  <p>它以 <b>Claude Code 插件</b>的形态原生分发，同时兼容 Cursor、GitHub Copilot、Codex、Gemini CLI、OpenCode、KIMI CLI、Trae、Kiro 等 17 个主流 AI 编程平台。运行一条 <code>/understand</code> 命令后，它会通过一个多 Agent 流水线扫描整个项目：每一个文件、函数、类都成为图谱中的<b>节点</b>，导入、调用、继承、部署、测试等关系成为<b>边</b>，并配上一张可平移、缩放、搜索、点击的 Web Dashboard。</p>
+  <p>项目的 slogan 道出了它的设计哲学：</p>
+  <blockquote>"Graphs that teach &gt; graphs that impress." —— 目标不是生成一张让你惊叹代码库有多复杂的图，而是一张<b>安静教会你每个零件如何咬合</b>的图。</blockquote>
+  <p>它上线后迅速登顶 GitHub Trending 日榜第一，单日新增 Star 曾超过 2,200+，被社区称为「接手别人项目时的救星」。</p>
+</div>
+
+<h3>它解决的核心问题（Why）</h3>
+<div class="card">
+  <p>官方 README 用一句话点出了痛点场景：</p>
+  <blockquote>「你刚加入一个新团队。代码库有 20 万行代码。你该从哪里开始？」</blockquote>
+  <ul>
+    <li><b>新人冷启动慢</b>：接手遗留系统时，文档过时、熟悉系统的工程师离职或很忙，只能靠 grep + 脑内构图，上手周期动辄数周。</li>
+    <li><b>传统搜索只见树木不见森林</b>：IDE 的全文搜索只能按关键字找位置，无法回答「这个模块在业务上是什么角色」「改了这个文件会影响谁」。</li>
+    <li><b>AI 对话式读代码是一次性的</b>：普通 AI 编程助手每次提问都要重新注入上下文，没有持久化、可共享的中间产物，token 成本高且无法团队复用。</li>
+    <li><b>架构图维护难</b>：手动画的架构图在项目迭代几次后就过时，「图是三个月前的」成为常态。</li>
+  </ul>
+  <p>Understand-Anything 的解法是：<b>一次分析，反复使用</b> —— 知识图谱作为持久化的中间表示（一个 JSON 文件），可提交到 Git 仓库，团队共享；后续每次代码变更只做<b>增量更新</b>，token 消耗大幅降低。</p>
+</div>
+
+<!-- ============ 2. 功能 ============ -->
+<h2>二、核心功能全景</h2>
+<p>插件提供 8 个斜杠命令（Codex 平台用 <code>$</code> 前缀），图谱生成后可增量更新、可提交仓库团队共享：</p>
+
+<table>
+  <tr><th>命令</th><th>作用</th><th>典型场景</th></tr>
+  <tr><td><code>/understand</code></td><td>分析代码库，构建/增量更新知识图谱，输出到 <code>.ua/knowledge-graph.json</code>（旧版目录为 <code>.understand-anything/</code>）</td><td>首次接手项目、发版前刷新图谱</td></tr>
+  <tr><td><code>/understand-dashboard</code></td><td>打开交互式 Web Dashboard，可视化探索图谱</td><td>日常浏览架构、向他人讲解系统</td></tr>
+  <tr><td><code>/understand-domain</code></td><td>提取业务域知识，把代码映射到「领域 → 流程 → 步骤」的业务视图</td><td>向非技术同事/PM 解释系统、写业务文档</td></tr>
+  <tr><td><code>/understand-onboard</code></td><td>为新成员自动生成 Onboarding 入职指南（保存为 UA_ONBOARDING.md）</td><td>新人培训、团队知识沉淀</td></tr>
+  <tr><td><code>/understand-chat</code></td><td>基于图谱的对话式问答</td><td>「支付流程是怎么走的？」「哪些模块处理认证？」</td></tr>
+  <tr><td><code>/understand-diff</code></td><td>分析当前 git 变更的影响范围，在图谱上高亮受影响节点</td><td>提交 PR 前预判改动波及面</td></tr>
+  <tr><td><code>/understand-explain</code></td><td>针对特定文件/函数的深度解释</td><td>钻研核心模块实现细节</td></tr>
+  <tr><td><code>/understand-knowledge</code></td><td>分析 Karpathy 模式的 LLM Wiki（带 wikilinks 的 Markdown 知识库），生成带社区聚类的力导向图谱</td><td>梳理团队 Wiki、研究笔记、文档库</td></tr>
+</table>
+
+<h3>Dashboard 的六大能力</h3>
+<div class="grid-2">
+  <div class="card">
+    <h4>🕸️ 结构图谱（Structural View）</h4>
+    <p>每个文件/函数/类都是可点击节点。点击可查看：LLM 生成的自然语言概述（不是代码注释）、上下游调用关系、所属架构层。按架构层着色（API / Service / Data / UI / Utility），图例一目了然。</p>
+  </div>
+  <div class="card">
+    <h4>🏢 业务领域视图（Domain View）</h4>
+    <p>把代码映射到真实业务流程，例如「搜索网关与编排 → 查询理解 → 内容召回 → 特征工程 → 智能排序」，点击任意一层可下钻到层内逻辑。</p>
+  </div>
+  <div class="card">
+    <h4>🔍 模糊 + 语义双搜索</h4>
+    <p>不知道函数名也没关系，直接搜「user auth」「login」等关键词，Fuse.js 模糊匹配 + 语义搜索双管齐下定位相关代码。</p>
+  </div>
+  <div class="card">
+    <h4>🧭 引导式导览（Guided Tours）</h4>
+    <p>按依赖顺序自动生成的学习路径，让新人以正确的顺序读代码，而不是按文件树的随机顺序。社区反馈可把一周的上手时间压缩到几小时。</p>
+  </div>
+  <div class="card">
+    <h4>📊 Diff 影响分析</h4>
+    <p>提交前跑 <code>/understand-diff</code>，图谱自动高亮这次改动会影响哪些模块与服务，让「我以为只改了一个工具类」这类事故在 PR 之前暴露。</p>
+  </div>
+  <div class="card">
+    <h4>🎭 角色自适应 UI</h4>
+    <p>Dashboard 根据你的角色（初级开发 / PM / 资深工程师）调整信息详略，非技术人员也能看懂系统全貌。另内置 12 种编程语言概念（泛型、闭包、装饰器等）的就地讲解。</p>
+  </div>
+</div>
+
+<!-- ============ 3. 原理 ============ -->
+<h2>三、技术原理：它是怎么做到的？</h2>
+
+<h3>3.1 核心架构：Tree-sitter × LLM 的「确定性 + 语义」分工</h3>
+<div class="card hl">
+  <p>整个插件最关键的设计决策是：<b>让确定性工具做确定性的事，让 LLM 做它擅长的事。</b></p>
+  <table>
+    <tr><th>Tree-sitter 做的事（确定性）</th><th>LLM 做的事（语义性）</th></tr>
+    <tr><td>文件枚举、语言检测、类别赋值（code/config/docs/infra）</td><td>生成自然语言概述（summary）</td></tr>
+    <tr><td>行数统计、函数/类/导出提取</td><td>打标签（tags）</td></tr>
+    <tr><td>import / 调用点 / 继承关系解析，扫描阶段预解析 importMap</td><td>架构层归属判断</td></tr>
+    <tr><td>复杂度估算、基于指纹的变更检测（增量更新基础）</td><td>语义相似去重、业务域映射、导览生成</td></tr>
+  </table>
+  <p><b>为什么这么分？</b></p>
+  <ul>
+    <li><b>可复现性</b>：Tree-sitter 保证同一代码库每次扫描得到相同的结构数据 —— 这是增量更新的基础；用 LLM 提取函数签名则两次运行结果可能不一致。</li>
+    <li><b>语义天花板</b>：任何解析器都无法告诉你「这段代码对应的是用户登录业务」，这层语义理解只有大模型能给。</li>
+    <li><b>Token 成本</b>：LLM 不再需要从头读成百上千行源码去提取结构，它直接拿到结构化的 JSON 摘要，只需聚焦理解和描述（几十行 token）。</li>
+  </ul>
+</div>
+
+<h3>3.2 多 Agent 流水线（Pipeline）</h3>
+<p>运行 <code>/understand</code> 后，会按序编排 8 个阶段、7 类专业 Agent（file-analyzer 可并行最多 5 个实例）：</p>
+<div class="pipeline">
+  <div class="phase"><b>Phase 0</b>预检<br>（增量 vs 全量）</div><div class="arrow">→</div>
+  <div class="phase"><b>Phase 1</b>Project Scanner<br>项目扫描</div><div class="arrow">→</div>
+  <div class="phase"><b>Phase 2</b>File Analyzer ×N<br>并行批处理 20-30 文件/批</div><div class="arrow">→</div>
+  <div class="phase"><b>Phase 3</b>Architecture Analyzer<br>架构层识别</div><div class="arrow">→</div>
+  <div class="phase"><b>Phase 4</b>Tour Builder<br>学习路径生成</div><div class="arrow">→</div>
+  <div class="phase"><b>Phase 5</b>Graph Reviewer<br>图谱质量验证</div><div class="arrow">→</div>
+  <div class="phase"><b>Phase 6-7</b>Assembly 组装清洗<br>自动打开 Dashboard</div>
+</div>
+<table>
+  <tr><th>Agent</th><th>职责</th></tr>
+  <tr><td><code>project-scanner</code></td><td>发现文件、检测语言与框架</td></tr>
+  <tr><td><code>file-analyzer</code></td><td>提取函数、类、imports，产出图节点与边（并行，最多 5 并发 × 20-30 文件/批）</td></tr>
+  <tr><td><code>architecture-analyzer</code></td><td>识别架构层，标记循环依赖与紧耦合</td></tr>
+  <tr><td><code>tour-builder</code></td><td>生成按依赖排序的引导式学习路径</td></tr>
+  <tr><td><code>graph-reviewer</code></td><td>9 项系统性检查：schema 验证、引用完整性、覆盖度、唯一性</td></tr>
+  <tr><td><code>domain-analyzer</code></td><td>提取业务域、流程、步骤（/understand-domain 专用）</td></tr>
+  <tr><td><code>article-analyzer</code></td><td>从 Wiki 文章中提取实体、论断与隐式关系（/understand-knowledge 专用）</td></tr>
+</table>
+
+<h3>3.3 Agent 原子化：通过磁盘文件通信，而非对话</h3>
+<div class="card">
+  <p>每个子 Agent 的输出<b>不返回给父 Agent</b>，而是写入磁盘的中间 JSON 文件：</p>
+  <pre><code>.understand-anything/intermediate/
+├── scan-result.json          <span class="cm"># Phase 1 输出</span>
+├── batch-1.json              <span class="cm"># Phase 2 并行输出</span>
+├── batch-2-part-1.json       <span class="cm"># 大文件自动拆分</span>
+├── batch-2-part-2.json
+├── layers.json               <span class="cm"># Phase 3 输出</span>
+├── tour.json                 <span class="cm"># Phase 4 输出</span>
+└── review.json               <span class="cm"># Phase 5 输出</span></code></pre>
+  <p>这一设计同时解决四个工程问题：</p>
+  <ul>
+    <li><b>上下文隔离</b>：每个 Agent 只看到自己需要的数据，不被上游 Agent 的中间推理「噪音」污染，避免幻觉传播；</li>
+    <li><b>容错重试</b>：任何一个 Agent 挂了，不需要重跑整条流水线，修好输入重试它自己即可；</li>
+    <li><b>并行友好</b>：file-analyzer 之间唯一的「通信」是文件分组，而不是实时对话；</li>
+    <li><b>可调试性</b>：开发者可直接查看每个阶段的中间产物，定位问题出在哪个环节。</li>
+  </ul>
+</div>
+
+<h3>3.4 安全网模式（Defense in Depth）：不相信 LLM 的自觉</h3>
+<div class="card">
+  <p>核心思想：<b>「LLM Agent 可以犯错（遗漏、幻觉），但确定性脚本是最后的防火墙。」</b>三层安全网：</p>
+  <ol>
+    <li><b>Merge 脚本</b>（<code>merge-batch-graphs.py</code>）：合并所有批次时做确定性修复 —— 删除悬空边（dangling edges）、修复翻转的边方向、补充 Agent 遗漏的 imports 边（不依赖 LLM）、节点去重与 ID 规范化、别名容错（如 LLM 把 <code>function</code> 写成 <code>func</code> 时做映射而非崩溃）。</li>
+    <li><b>Graph Reviewer Agent</b>：9 项系统性检查，验证失败时明确报错（哪部分、哪些边、为什么），而不是静默重建。</li>
+    <li><b>Dashboard 加载时的 schema 验证</b>：运行时告警兜底。</li>
+  </ol>
+  <p>此外，Prompt 工程上采用「harness engineering」式写法：严格的输出 JSON schema、醒目标注的 Critical Constraints（如「NEVER invent file paths」）、自检清单（Self-check：输出的 imports 边数必须等于输入批次中 import 总数）、明确的错误处理策略 —— 尽可能把大模型的输出控制在可验证的轨道内。</p>
+</div>
+
+<h3>3.5 增量更新与团队共享机制</h3>
+<div class="card">
+  <ul>
+    <li><b>产物即 JSON</b>：图谱保存在 <code>.ua/knowledge-graph.json</code>，可直接提交 Git。团队成员 clone 后跳过整条分析流水线，直接开 Dashboard。</li>
+    <li><b>增量分析</b>：基于 Tree-sitter 指纹的变更检测，二次运行只重新分析变更文件，token 消耗大降。</li>
+    <li><b>自动保鲜</b>：<code>/understand --auto-update</code> 安装 post-commit 钩子，每次提交自动增量修补图谱，彻底解决「图过时」问题。</li>
+    <li><b>大图谱支持</b>：10MB+ 图谱建议用 Git LFS 跟踪。</li>
+    <li><b>无 LLM 查看器</b>：团队中没有 Claude Code 的成员可用 <code>npx understand-anything-viewer.tgz &lt;项目路径&gt;</code> 在本地只读打开图谱，仅需 Node.js ≥ 18，无需 API key、数据不出本机。</li>
+  </ul>
+</div>
+
+<h3>3.6 前端可视化技术栈</h3>
+<p>Dashboard 基于 <b>React 19 + React Flow + Dagre + Zustand + Fuse.js</b>：Dagre 负责自动分层布局，React Flow 提供节点拖拽/缩放/高亮，Fuse.js 提供模糊语义搜索。本体代码 71% TypeScript、16% JavaScript、9% Python，使用 pnpm monorepo 管理。</p>
+
+<!-- ============ 4. 用法 ============ -->
+<h2>四、安装与使用方法</h2>
+
+<h3>4.1 安装</h3>
+<div class="card">
+  <h4>方式一：Claude Code 原生插件（推荐）</h4>
+  <pre><code><span class="kw">/plugin marketplace add</span> Egonex-AI/Understand-Anything
+<span class="kw">/plugin install</span> understand-anything</code></pre>
+  <h4>方式二：一行脚本（Codex / Gemini CLI / Cursor / Copilot / Trae / KIMI 等 14+ 平台）</h4>
+  <pre><code><span class="cm"># macOS / Linux（不带参数会交互式让你选平台）</span>
+curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash
+<span class="cm"># 指定平台跳过交互</span>
+curl -fsSL https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.sh | bash -s codex
+
+<span class="cm"># Windows PowerShell</span>
+iwr -useb https://raw.githubusercontent.com/Egonex-AI/Understand-Anything/main/install.ps1 | iex</code></pre>
+  <p>支持的平台参数：<code>gemini / codex / opencode / pi / openclaw / antigravity / vibe / vscode / hermes / cline / kimi / trae / nanobot / kiro</code>。安装器会把仓库克隆到 <code>~/.understand-anything/repo</code> 并为所选平台创建符号链接，装完重启 CLI/IDE 即可。更新：<code>./install.sh --update</code>；卸载：<code>./install.sh --uninstall &lt;platform&gt;</code>。</p>
+  <h4>方式三：免安装自动发现</h4>
+  <p><b>Cursor</b> 与 <b>VS Code + Copilot (v1.108+)</b> 会在克隆含 <code>.cursor-plugin/plugin.json</code> / <code>.copilot-plugin/plugin.json</code> 的仓库后自动发现插件，无需任何安装步骤。</p>
+  <div class="callout info"><b>注意：</b>各平台调用前缀不同 —— 大多数平台用 <code>/understand</code>，但 <b>Codex 用 <code>$understand</code></b>；如果都不识别，直接用自然语言说「Use the understand skill to analyze this project」。</div>
+</div>
+
+<h3>4.2 日常使用流程</h3>
+<pre><code><span class="cm"># 1. 首次分析（全量，大项目 token 消耗较高，建议订阅额度或本地模型）</span>
+/understand
+
+<span class="cm"># 2. 生成中文图谱（影响节点摘要、Dashboard UI、导览说明）</span>
+/understand --language zh        <span class="cm"># 支持 en / zh / zh-TW / ja / ko / ru</span>
+
+<span class="cm"># 3. 打开交互式 Dashboard</span>
+/understand-dashboard
+
+<span class="cm"># 4. 日常高频命令</span>
+/understand-chat 支付流程是怎么工作的？
+/understand-diff                  <span class="cm"># 提交前看影响面</span>
+/understand-explain src/auth/login.ts
+/understand-onboard               <span class="cm"># 生成新人指南</span>
+/understand-domain                <span class="cm"># 业务域视图</span>
+/understand-knowledge ~/wiki      <span class="cm"># 分析 Markdown 知识库</span>
+
+<span class="cm"># 5. 工程化选项</span>
+/understand src/frontend          <span class="cm"># monorepo 只分析子目录</span>
+/understand --auto-update         <span class="cm"># 安装 post-commit 钩子，图谱随提交自动更新</span></code></pre>
+
+<h3>4.3 团队共享配置</h3>
+<pre><code><span class="cm"># 提交图谱（排除本地中间产物）</span>
+echo ".ua/intermediate/
+.ua/diff-overlay.json" >> .gitignore
+
+<span class="cm"># 大图谱（10MB+）用 Git LFS</span>
+git lfs install
+git lfs track ".ua/*.json"
+git add .gitattributes .ua/
+
+<span class="cm"># 无 Claude Code 的队友本地查看（仅需 Node.js ≥ 18）</span>
+npx https://github.com/Egonex-AI/Understand-Anything/releases/latest/download/understand-anything-viewer.tgz /path/to/project</code></pre>
+
+<div class="callout">
+  <b>⚠️ Token 成本提示：</b>官方明确说明首次 <code>/understand</code> 会分析整个代码库，大项目 token 消耗可观，建议使用订阅套餐（如 Claude Max）或指向本地模型（Ollama 等）做初始化；后续增量运行成本很低。耗时参考（CSDN 实测）：1 万行约 1 分钟；5 万行约 3–5 分钟；20 万行 monorepo 约 10–15 分钟。
+</div>
+
+<!-- ============ 5. 案例 ============ -->
+<h2>五、实战案例</h2>
+
+<h3>案例 1：Java 搜索微服务的新人入职指南（来自参考 PDF 的完整实录）</h3>
+<div class="card">
+  <p>对一个 Spring Boot + Elasticsearch + Milvus + XGBoost 的搜索服务（search-unit，WPS 稻壳平台的模板搜索服务）运行 <code>/understand-onboard</code>，自动产出的新人指南包含：</p>
+  <div class="case-step"><b>项目概览表</b>：语言/框架/构建工具/核心依赖/部署方式一表说清，核心能力与 API 端点自动提取。</div>
+  <div class="case-step"><b>快速启动三步</b>：环境变量配置 → Maven 构建 → 健康检查，可直接照做。</div>
+  <div class="case-step"><b>13 个架构层详解</b>：从基础设施层 → API 接入层 → 配置层 → DTO 层 → 核心服务层 → NLP 分词层 → 意图识别层 → 召回层 → 池化层 → 特征工程层 → 排序层 → ML 模型层，每层列出关键文件与职责。</div>
+  <div class="case-step"><b>9 步学习路径</b>：按「从外到内」的依赖顺序推荐阅读代码，每一步标注必读文件与理解要点（如「SearchUnitContext 是整个流水线的共享黑板，务必先读」）。</div>
+  <div class="case-step"><b>关键文件速查表</b>：「想屏蔽关键词 → 改 MeddleInterveneConfig」「想调整 ES 打分 → 看 BaseFilterFunctionScoreQueryBuilderStrategy」等需求到文件的直接映射。</div>
+  <div class="case-step"><b>复杂度热点预警</b>：自动标出 6 个高风险文件并说明原因（如「FeatureManager：三阶段并行 + 异步等待，竞态条件风险」）。</div>
+  <div class="case-step"><b>FAQ 自动生成</b>：基于图谱问答沉淀的常见问题，如「ES 报 scale must be &gt; 0.0 → 需加 Math.max(1, ...) 保护，参见第 791 行」—— 精确到行号的 bug 定位。</div>
+  <p>文档末尾自动标注：<i>「本文档由 /understand-onboard 自动生成，基于代码知识图谱分析。」</i></p>
+</div>
+
+<h3>案例 2：基于 Chat 的 Bug 定位</h3>
+<div class="card">
+  <p>运行 <code>/understand-chat</code> 后直接基于图谱提问，相比纯 AI 读代码「快 &amp; 省」（不用重复注入上下文）：</p>
+  <ul>
+    <li>「为什么搜索某关键词返回空结果？」→ 定位到黑名单配置与干预拦截模块；</li>
+    <li>「向量召回翻页后没有结果？」→ 答出 CLIP 向量召回只覆盖前 3 页、超出自动降级为纯 ES 召回的隐藏逻辑；</li>
+    <li>「新增一个搜索场景需要改哪些地方？」→ 给出三步改动清单（配置 → 索引路由 → FunctionScore 策略）。</li>
+  </ul>
+</div>
+
+<h3>案例 3：开源参考实现</h3>
+<div class="card">
+  <p>官方以 <a href="https://github.com/GoogleCloudPlatform/microservices-demo">GoogleCloudPlatform/microservices-demo</a>（Go / Java / Python / Node 多语言微服务参考项目）为示例，提交了完整的知识图谱文件作为「commit-the-graph」工作流的示范。官网 <a href="https://understand-anything.com/demo/">understand-anything.com/demo</a> 提供可平移、缩放、搜索的在线演示，无需安装即可体验。社区方面，Better Stack 制作了 YouTube 完整走查视频，被官方收录推荐。</p>
+</div>
+
+<h3>案例 4：社区真实使用场景（各平台反馈汇总）</h3>
+<table>
+  <tr><th>角色</th><th>使用方式</th></tr>
+  <tr><td>新入职工程师</td><td>用 Guided Tour 按依赖顺序读代码，上手周期从一周压缩到几小时</td></tr>
+  <tr><td>维护 LLM Wiki 的研究者</td><td>用 <code>/understand-knowledge</code> 分析 Karpathy 式 wiki，自动构建实体关系图与社区聚类</td></tr>
+  <tr><td>技术 PM / 非技术人员</td><td>用角色自适应 Dashboard + 业务域视图理解系统结构，无需读代码</td></tr>
+  <tr><td>PR 提交者 / Reviewer</td><td>提交前跑 <code>/understand-diff</code> 预判波及面；PR 中附带更新后的图谱供评审</td></tr>
+  <tr><td>遗留系统维护者</td><td>接手无文档老项目时先生成全局概览，再用 <code>/understand-explain</code> 逐模块钻研</td></tr>
+</table>
+
+<!-- ============ 6. 对比 ============ -->
+<h2>六、竞品对比：它的差异化在哪？</h2>
+
+<h3>6.1 vs Sourcegraph 等代码搜索工具</h3>
+<table>
+  <tr><th>维度</th><th>Sourcegraph</th><th>Understand-Anything</th></tr>
+  <tr><td>索引方式</td><td>纯静态分析（LSIF/SCIP）</td><td class="vs-good">Tree-sitter + LLM 混合</td></tr>
+  <tr><td>语义理解</td><td class="vs-bad">❌ 无</td><td class="vs-good">✅ LLM 生成概述、标签、架构分析</td></tr>
+  <tr><td>关系建模</td><td>只有引用关系</td><td class="vs-good">35 种关系类型（配置、部署、测试、数据流等）</td></tr>
+  <tr><td>非代码文件</td><td>通常忽略</td><td class="vs-good">完整覆盖（Dockerfile、SQL、文档）</td></tr>
+  <tr><td>可视化</td><td>代码导航为主</td><td class="vs-good">交互式知识图谱 + 业务域视图</td></tr>
+  <tr><td>团队共享</td><td>需部署服务器</td><td class="vs-good">一个 JSON 文件提交 Git 即可</td></tr>
+</table>
+
+<h3>6.2 vs 「AI 代码阅读」类工具（Cursor / Copilot 对话）</h3>
+<div class="card">
+  <p>普通 AI 编程工具的代码问答是<b>一次性对话</b>：每次提问都要把上下文重新注入，没有沉淀。Understand-Anything 是<b>「一次分析，反复使用」</b>：知识图谱作为持久化中间表示，后续 chat / explain / diff 全部直接查图谱，更快、更省 token、可团队共享。此外 IDE 内置理解只有「当前打开的文件」的局部视角，不具备跨文件架构关系、端到端依赖链（「改了 utils.java 哪些 API handler 受影响？」）、非代码资产关联（「这个 Docker Compose 部署了哪些服务？」）等全局视角。</p>
+</div>
+
+<h3>6.3 vs 同类开源项目（Graphify / code-review-graph / Axon / CodeGraph）</h3>
+<table>
+  <tr><th>项目</th><th>特点</th><th>短板</th></tr>
+  <tr><td><b>Understand-Anything</b></td><td>多 Agent LLM + 交互 Dashboard + 入职导览 + 业务域提取 + 增量 diff，MIT 协议</td><td>首次全量分析 token 消耗大</td></tr>
+  <tr><td>Graphify</td><td>可视化面板类似</td><td>缺入职导览与业务域分析</td></tr>
+  <tr><td>code-review-graph</td><td>Tree-sitter 静态索引</td><td>无 LLM 语义层、无交互 UI</td></tr>
+  <tr><td>Axon</td><td>12 阶段 LLM 流水线、含入职功能</td><td>token 消耗更重</td></tr>
+  <tr><td>CodeGraph</td><td>预索引知识图谱</td><td>无 GUI，面向 Agent 读 JSON 而非人</td></tr>
+</table>
+
+<!-- ============ 7. 设计原则 ============ -->
+<h2>七、设计原则提炼（可迁移的 Agent 工程方法论）</h2>
+<p>参考 PDF 中最有价值的部分，是把该项目抽象为 5 条可复用的多 Agent 系统设计原则：</p>
+<div class="card">
+  <ol>
+    <li><b>确定性基础 + 语义增强</b>：凡是可以用确定性逻辑（静态分析、正则、AST）完成的事，永远不要让 LLM 来做。LLM 的角色是解释语义、做判断、生成自然语言 —— 不是做数据提取。</li>
+    <li><b>Agent 原子化，通过磁盘通信</b>：每个 Agent 只做一件事，有明确的输入/输出 JSON schema，Agent 之间不直接对话（避免上下文膨胀、错误传播、无法并行）。</li>
+    <li><b>Prompt 明确边界</b>：定义清楚输入 schema、输出 schema、约束条件、边界情况、自检清单 —— 用工程手段（harness engineering）控制大模型输出。</li>
+    <li><b>安全网模式（Defense in Depth）</b>：Agent 的输出是不可信的，Merge / Validation 阶段是安全网。Trust but Verify —— 最终产物质量不依赖 Agent 的自觉。</li>
+    <li><b>别名容错</b>：LLM 偶尔会「发明」变量名（如 <code>func</code> vs <code>function</code>），与其让流水线崩溃，不如在 schema 验证层做映射容错。</li>
+  </ol>
+  <blockquote>总结成三句话：让 LLM 做减法而不是加法；大模型的输入输出都要结构化；用第三方文件链接 Agent 与 Agent。</blockquote>
+</div>
+
+<!-- ============ 8. 局限 ============ -->
+<h2>八、局限性与注意事项</h2>
+<ul>
+  <li><b>首次分析成本高</b>：20 万行级项目全量分析 token 消耗显著，官方建议订阅套餐或本地模型（Ollama）初始化。</li>
+  <li><b>大图谱性能</b>：节点超过约 3,000 时浏览器端渲染可能变慢；10MB+ 图谱需要 Git LFS。</li>
+  <li><b>语义层不可复现</b>：结构边确定，但 LLM 生成的摘要/层归属存在主观性，需要 Graph Reviewer 与人工抽查兜底。</li>
+  <li><b>强依赖宿主平台</b>：本质是一个「技能包」，分析能力取决于所接入的大模型质量；隐私敏感场景需切换本地模型。</li>
+  <li><b>各平台前缀差异</b>：Codex 用 <code>$</code> 而非 <code>/</code>，新手容易踩坑（官方已就此修过 issue #565）。</li>
+</ul>
+
+<!-- ============ 10. 结论 ============ -->
+<h2>九、总结与建议</h2>
+<div class="card hl">
+  <p><b>一句话结论：</b>Understand-Anything 是目前「AI 辅助理解陌生代码库」这一赛道上完成度最高的开源方案，其真正价值不只是工具本身，更是它示范的一套 <b>Tree-sitter 确定性解析 + LLM 语义增强 + 磁盘文件通信的多 Agent 工程范式</b>。</p>
+  <p><b>适合谁：</b></p>
+  <ul>
+    <li>经常接手新项目/遗留系统的工程师；</li>
+    <li>需要给新人做 Onboarding 的技术团队（图谱随仓库提交，一次生成全组受益）；</li>
+    <li>需要向非技术干系人解释系统的 Tech Lead / 架构师（业务域视图）；</li>
+    <li>想学习「如何设计可靠多 Agent 系统」的开发者（其中间产物、安全网、Prompt 约束写法是极佳教材）。</li>
+  </ul>
+  <p><b>落地建议：</b>先在小型项目（&lt;1 万行）上试跑验证图谱质量 → 用 <code>--language zh</code> 生成中文图谱降低团队门槛 → 将 <code>.ua/</code> 提交仓库并开启 <code>--auto-update</code> → 大项目初始化走订阅额度或本地模型 → 把 <code>/understand-diff</code> 嵌入 PR 提交流程。</p>
+</div>
+
+</div>
+</body>
+</html>
